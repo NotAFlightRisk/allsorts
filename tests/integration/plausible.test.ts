@@ -1,18 +1,39 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFilters } from '../../src/lib/filters';
+import { midnight, today } from '../../src/lib/server/period';
 import { dashboard, missingColumns } from '../../src/lib/server/queries';
 
 // Only ever seeds the throwaway stack in tests/plausible/compose.yml, never a real one
 const url = process.env.CLICKHOUSE_URL;
 const throwaway = url?.startsWith('http://127.0.0.1:18123/');
-const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-const at = (seconds: number) => `${day} 12:00:${String(seconds).padStart(2, '0')}`;
+const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const yesterday = Date.parse(new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)) / 1000;
+const afterMidnight = midnight(today(tz), tz) + 30;
 
-const people = [
+interface Person {
+  site: number;
+  id: number;
+  user?: number;
+  source: string;
+  pages: string[];
+  engaged: boolean;
+  goal?: string;
+  start?: number;
+}
+
+const people: Person[] = [
   { site: 1, id: 1, source: 'Hacker News', pages: ['/', '/about'], engaged: true },
   { site: 1, id: 2, source: '', pages: ['/'], engaged: false },
-  { site: 2, id: 3, source: 'Google', pages: ['/'], engaged: true, goal: 'Signup' }
+  { site: 2, id: 3, source: 'Google', pages: ['/'], engaged: true, goal: 'Signup' },
+  { site: 3, id: 4, source: 'Google', pages: ['/', '/about'], engaged: true },
+  { site: 3, id: 5, user: 4, source: 'Google', pages: ['/'], engaged: true, start: afterMidnight }
 ];
+
+const at = (person: Person, seconds: number) =>
+  new Date(((person.start ?? yesterday + 43_200) + seconds) * 1000)
+    .toISOString()
+    .slice(0, 19)
+    .replace('T', ' ');
 
 async function exec(sql: string, rows: object[] = []) {
   const { origin, pathname } = new URL(url!);
@@ -32,7 +53,7 @@ async function seed() {
   const events = people.flatMap((person) => {
     const shared = {
       site_id: person.site,
-      user_id: person.id,
+      user_id: person.user ?? person.id,
       session_id: person.id,
       hostname: `site${person.site}.test`,
       referrer_source: person.source,
@@ -43,31 +64,33 @@ async function seed() {
     };
     return [
       ...person.pages.flatMap((pathname, i) => [
-        { ...shared, name: 'pageview', pathname, timestamp: at(i * 20) },
+        { ...shared, name: 'pageview', pathname, timestamp: at(person, i * 20) },
         ...(person.engaged
           ? [
               {
                 ...shared,
                 name: 'engagement',
                 pathname,
-                timestamp: at(i * 20 + 10),
+                timestamp: at(person, i * 20 + 10),
                 engagement_time: 30_000,
                 scroll_depth: 80
               }
             ]
           : [])
       ]),
-      ...(person.goal ? [{ ...shared, name: person.goal, pathname: '/', timestamp: at(50) }] : [])
+      ...(person.goal
+        ? [{ ...shared, name: person.goal, pathname: '/', timestamp: at(person, 50) }]
+        : [])
     ];
   });
   const sessions = people.map((person) => ({
     session_id: person.id,
     sign: 1,
     site_id: person.site,
-    user_id: person.id,
+    user_id: person.user ?? person.id,
     hostname: `site${person.site}.test`,
-    start: at(0),
-    timestamp: at(50),
+    start: at(person, 0),
+    timestamp: at(person, 50),
     is_bounce: person.pages.length === 1 ? 1 : 0,
     entry_page: person.pages[0],
     exit_page: person.pages.at(-1),
@@ -80,7 +103,13 @@ async function seed() {
     operating_system: 'Mac',
     browser: 'Firefox'
   }));
-  await Promise.all([insert('events_v2', events), insert('sessions_v2', sessions)]);
+  // Plausible rewrites a session as it grows: the old row, a cancelling row, then the new one
+  const first = { ...sessions[2], pageviews: 1, events: 1, duration: 0 };
+  const rewrites = [first, { ...first, sign: -1 }];
+  await Promise.all([
+    insert('events_v2', events),
+    insert('sessions_v2', [...rewrites, ...sessions])
+  ]);
 }
 
 const load = (search: string) => dashboard(readFilters(new URLSearchParams(search)));
@@ -102,6 +131,11 @@ describe.skipIf(!throwaway)("against a real Plausible's ClickHouse", () => {
       'Google',
       'Hacker News'
     ]);
+  });
+
+  it('counts a visitor once when they come back after midnight', async () => {
+    const traffic = await (await load('')).traffic;
+    expect(traffic.totals[3].now).toEqual({ visitors: 1, visits: 2, pageviews: 3 });
   });
 
   it('counts the bot back in when asked', async () => {

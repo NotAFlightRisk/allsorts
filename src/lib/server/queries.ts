@@ -17,8 +17,8 @@ import { query, type Row } from './clickhouse';
 import { period, type Period } from './period';
 import { params, where, withBots, type Scope } from './sql';
 
-const past = 86_400_000;
-const live = 60_000;
+const minute = 60_000;
+const hour = 60 * minute;
 
 const metrics: Metric[] = ['visitors', 'visits', 'pageviews'];
 
@@ -91,42 +91,11 @@ type PageRow = Row & {
   scrolls: number;
 };
 
-function merge<T extends Row>(parts: T[][], dims: string[]) {
-  const rows = new Map<string, T>();
-  for (const row of parts.flat()) {
-    const id = dims.map((dim) => row[dim]).join('|');
-    const seen = rows.get(id) as Row | undefined;
-    if (!seen) {
-      rows.set(id, { ...row });
-      continue;
-    }
-    for (const [field, value] of Object.entries(row)) {
-      if (!dims.includes(field) && typeof value === 'number')
-        seen[field] = Number(seen[field]) + value;
-    }
-  }
-  return [...rows.values()];
-}
-
-// Finished days never change, so a range splits at midnight: the past part is cached all
-// day and only today's sliver goes back to ClickHouse
-function run<T extends Row>(
-  scope: Scope,
-  today: number,
-  dims: string[],
-  build: (part: Scope) => string
-) {
-  const parts: Scope[] = [];
-  if (scope.from < today) parts.push({ ...scope, to: Math.min(scope.to, today) });
-  if (scope.to > today) parts.push({ ...scope, from: Math.max(scope.from, today) });
-  return Promise.all(
-    parts.map((part) => {
-      const sql = build(part);
-      const values = params(part);
-      const ttl = part.to <= today ? past : live;
-      return cached(JSON.stringify([sql, values]), ttl, () => query<T>(sql, values));
-    })
-  ).then((results) => (results.length > 1 ? merge(results, dims) : (results[0] ?? [])));
+// A range that ended over an hour ago has settled, so it can stay cached all day
+function run<T extends Row>(scope: Scope, sql: string) {
+  const values = params(scope);
+  const ttl = scope.to * 1000 + hour < Date.now() ? 24 * hour : minute;
+  return cached(JSON.stringify([sql, values]), ttl, () => query<T>(sql, values));
 }
 
 export const sites = () =>
@@ -185,29 +154,25 @@ export const missingColumns = () =>
 const trafficRows = (scope: Scope, p: Period) =>
   run<TrafficRow>(
     scope,
-    p.today,
-    ['site_id', 'bucket', 'set'],
-    (part) => `${withBots(part)}
+    `${withBots(scope)}
 SELECT site_id, ${bucketSql[p.interval]} AS bucket, grouping(site_id, bucket) AS set,
   uniq(user_id) AS visitors, sum(sign) AS visits, sum(sign * pageviews) AS pageviews
 FROM sessions_v2
-WHERE ${where(part, 'sessions')}
+WHERE ${where(scope, 'sessions')}
 GROUP BY GROUPING SETS ((site_id, bucket), (site_id))`
   );
 
-const breakdownRows = (scope: Scope, p: Period) =>
+const breakdownRows = (scope: Scope) =>
   run<Breakdown>(
     scope,
-    p.today,
-    [...columns, 'set'],
-    (part) => `${withBots(part)}
+    `${withBots(scope)}
 SELECT ${columns.slice(0, 7).join(', ')},
   toDayOfWeek(start, 0, {tz:String}) AS weekday, toHour(start, {tz:String}) AS hour,
   grouping(${columns.join(', ')}) AS set,
   uniq(user_id) AS visitors, sum(sign) AS visits,
   sum(sign * is_bounce) AS bounces, sum(sign * duration) AS duration
 FROM sessions_v2
-WHERE ${where(part, 'sessions')}
+WHERE ${where(scope, 'sessions')}
 GROUP BY GROUPING SETS (${Object.values(sets)
       .map((set) => `(${set.join(', ')})`)
       .join(', ')})
@@ -215,12 +180,10 @@ ORDER BY visitors DESC
 LIMIT 200 BY set`
   );
 
-const pageRows = (scope: Scope, p: Period) =>
+const pageRows = (scope: Scope) =>
   run<PageRow>(
     scope,
-    p.today,
-    ['site_id', 'pathname'],
-    (part) => `${withBots(part)}
+    `${withBots(scope)}
 SELECT site_id, pathname,
   countIf(page_views > 0) AS visitors, sum(page_views) AS views,
   sum(page_time) AS time, countIf(has_time) AS engaged,
@@ -233,7 +196,7 @@ FROM (
     countIf(name = 'engagement' AND scroll_depth <= 100) > 0 AS has_scroll,
     maxIf(scroll_depth, name = 'engagement' AND scroll_depth <= 100) AS max_scroll
   FROM events_v2
-  WHERE ${where(part, 'events')} AND name IN ('pageview', 'engagement')
+  WHERE ${where(scope, 'events')} AND name IN ('pageview', 'engagement')
   GROUP BY site_id, pathname, user_id
 )
 GROUP BY site_id, pathname
@@ -241,27 +204,23 @@ ORDER BY visitors DESC, views DESC
 LIMIT 100`
   );
 
-const goalRows = (scope: Scope, p: Period) =>
+const goalRows = (scope: Scope) =>
   run<Row & { name: string; visitors: number; events: number }>(
     scope,
-    p.today,
-    ['name'],
-    (part) => `${withBots(part)}
+    `${withBots(scope)}
 SELECT name, uniq(user_id) AS visitors, count() AS events
 FROM events_v2
-WHERE ${where(part, 'events')} AND name NOT IN ('pageview', 'engagement')
+WHERE ${where(scope, 'events')} AND name NOT IN ('pageview', 'engagement')
 GROUP BY name
 ORDER BY visitors DESC
 LIMIT 50`
   );
 
-const botRows = (scope: Scope, p: Period) =>
+const botRows = (scope: Scope) =>
   run<Row & { visits: number }>(
     scope,
-    p.today,
-    [],
-    (part) => `${withBots(part, true)}
-SELECT sum(sign) AS visits FROM sessions_v2 WHERE ${where(part, 'sessions', true)}`
+    `${withBots(scope, true)}
+SELECT sum(sign) AS visits FROM sessions_v2 WHERE ${where(scope, 'sessions', true)}`
   );
 
 const pick = (rows: Breakdown[], set: SetName) => rows.filter((row) => row.set === masks[set]);
@@ -355,8 +314,8 @@ export async function dashboard(filters: Filters) {
   const single = now.sites.length === 1;
   const domain = single ? known.find((site) => site.id === now.sites[0])?.domain : undefined;
 
-  const breakdowns = { now: breakdownRows(now, p), then: breakdownRows(then, p) };
-  const pages = { now: pageRows(now, p), then: pageRows(then, p) };
+  const breakdowns = { now: breakdownRows(now), then: breakdownRows(then) };
+  const pages = { now: pageRows(now), then: pageRows(then) };
   const withBefore = <T>(current: Promise<T>, old: Promise<T>) =>
     Promise.all([current, filters.compare ? old : null]);
 
@@ -371,7 +330,7 @@ export async function dashboard(filters: Filters) {
     period: { start: p.start, end: p.end, interval: p.interval, tz },
     missing: await missingColumns(),
     traffic: traffic({ ...now, sites: ids }, { ...then, sites: ids }, p, now.sites),
-    bots: botRows(now, p).then((rows) => rows[0]?.visits ?? 0),
+    bots: botRows(now).then((rows) => rows[0]?.visits ?? 0),
     sources: withBefore(breakdowns.now, breakdowns.then).then(([rows, before]) => ({
       list: ranked(rows, 'sources', 'referrer_source', before),
       flows: pick(rows, 'flows').map((row) => ({
@@ -440,7 +399,7 @@ export async function dashboard(filters: Filters) {
       }
     ),
     goals: single
-      ? Promise.all([goalRows(now, p), breakdowns.now]).then(([rows, all]) => {
+      ? Promise.all([goalRows(now), breakdowns.now]).then(([rows, all]) => {
           const visitors = pick(all, 'sites')[0]?.visitors ?? 0;
           return rows.map((row): Goal => ({
             name: row.name,

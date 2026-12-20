@@ -15,7 +15,6 @@ export interface Period extends Span {
   interval: Interval;
   buckets: string[];
   previous: Span & { buckets: string[] };
-  today: number;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -112,7 +111,6 @@ export function period(filters: Filters, tz: string, now = Date.now()): Period {
       from: midnight(prevStart, tz),
       to: midnight(prevEnd, tz),
       buckets: buckets(prevStart, prevEnd, interval)
-    },
-    today: midnight(current, tz)
+    }
   };
 }
