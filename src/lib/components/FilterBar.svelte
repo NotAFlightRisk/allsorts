@@ -103,7 +103,10 @@
 
 <header class="bar">
   <div class="row">
-    <a class="brand" href="?"><Logo /><span>Allsorts</span></a>
+    <div class="title">
+      <a class="brand" href="?"><Logo /><span>Allsorts</span></a>
+      <span class="tracked">{sites.length} {sites.length === 1 ? 'site' : 'sites'}</span>
+    </div>
     <div class="controls">
       <select
         aria-label="Date range"
@@ -215,6 +218,17 @@
     text-decoration: none;
   }
 
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .tracked {
+    color: var(--text-muted);
+    font-size: var(--text-md);
+  }
+
   .controls {
     flex: 1;
   }
@@ -318,6 +332,30 @@
       &:hover {
         background: var(--accent-soft);
         color: var(--text);
+      }
+    }
+  }
+
+  @media (width < 44rem) {
+    .bar {
+      position: static;
+    }
+
+    .controls {
+      flex-basis: 100%;
+    }
+
+    select,
+    .toggle {
+      padding: 0 var(--space-2);
+    }
+
+    .chips {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+
+      li {
+        flex: none;
       }
     }
   }

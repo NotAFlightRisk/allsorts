@@ -22,15 +22,15 @@
   {#snippet children(pages)}
     {const max = $derived(Math.max(1, ...pages.map((page) => page.visitors)))}
     {#if pages.length}
-      <div class="scroll">
+      <div class="fit">
         <table>
           <thead>
             <tr>
               <th scope="col">Page</th>
               <th scope="col">Visitors</th>
               <th scope="col">Views</th>
-              <th scope="col">Time on page</th>
-              <th scope="col">Scroll</th>
+              <th scope="col" class="extra">Time on page</th>
+              <th scope="col" class="extra">Scroll</th>
             </tr>
           </thead>
           <tbody>
@@ -54,8 +54,8 @@
                     />{/if}
                 </td>
                 <td>{compact(page.views)}</td>
-                <td>{page.time === null ? '-' : duration(page.time)}</td>
-                <td>{page.scroll === null ? '-' : percent(page.scroll / 100)}</td>
+                <td class="extra">{page.time === null ? '-' : duration(page.time)}</td>
+                <td class="extra">{page.scroll === null ? '-' : percent(page.scroll / 100)}</td>
               </tr>
             {/each}
           </tbody>
@@ -73,17 +73,21 @@
 </Card>
 
 <style>
-  .scroll {
-    overflow-x: auto;
+  .fit {
+    container-type: inline-size;
   }
 
   table {
     width: 100%;
-    min-width: 30rem;
     border-collapse: separate;
     border-spacing: 0 2px;
     font-size: var(--text-md);
-    font-variant-numeric: tabular-nums;
+  }
+
+  @container (width < 26rem) {
+    .extra {
+      display: none;
+    }
   }
 
   thead th {
@@ -146,6 +150,7 @@
     padding: 0 var(--space-2);
     text-align: right;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 
     &:nth-of-type(1) {
       font-weight: 600;

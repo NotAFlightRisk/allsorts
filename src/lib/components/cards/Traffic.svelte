@@ -25,6 +25,8 @@
   ];
 
   let metric = $state<Metric>('visitors');
+  let open = $state(false);
+  const phoneLimit = 8;
 
   const sum = (t: Traffic, when: 'now' | 'before', m: Metric) =>
     chosen.reduce((total, id) => total + (t.totals[id]?.[when][m] ?? 0), 0);
@@ -139,7 +141,7 @@
       option={(token) => option(t, token)}
       onpick={(pick) => zoom(t, pick)}
     />
-    <ul class="legend" aria-label="Sites">
+    <ul class={['legend', { open }]} aria-label="Sites">
       {#each order as site (site.id)}
         {const on = $derived(chosen.includes(site.id))}
         {const now = $derived(t.totals[site.id]?.now[metric] ?? 0)}
@@ -153,6 +155,11 @@
         </li>
       {/each}
     </ul>
+    {#if sites.length > phoneLimit}
+      <button type="button" class="more" onclick={() => (open = !open)}>
+        {open ? 'Fewer' : `All ${sites.length}`}
+      </button>
+    {/if}
   {/snippet}
 </Card>
 
@@ -237,7 +244,7 @@
 
         .swatch {
           background: none;
-          box-shadow: inset 0 0 0 1.5px var(--border-strong);
+          box-shadow: inset 0 0 0 1.5px var(--text-muted);
         }
       }
     }
@@ -261,6 +268,27 @@
     .value {
       font-weight: 600;
       font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .more {
+    display: none;
+    margin-top: var(--space-2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-text);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  @media (width < 44rem) {
+    .legend:not(.open) li:nth-child(n + 9) {
+      display: none;
+    }
+
+    .more {
+      display: block;
     }
   }
 </style>
