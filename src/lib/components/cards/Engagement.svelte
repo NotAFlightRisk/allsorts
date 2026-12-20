@@ -25,8 +25,20 @@
     domain: (id: number) => string;
   } = $props();
 
+  const steps = [10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
+
+  // Past 1.5 times the 90th percentile, a site sits on the right edge as an arrow
+  function scale(sites: Engagement[]) {
+    const lengths = sites.map((site) => site.duration).sort((a, b) => a - b);
+    const longest = lengths.at(-1) ?? 0;
+    const cap = Math.min(longest, (lengths[Math.floor((lengths.length - 1) * 0.9)] ?? 0) * 1.5);
+    const interval = steps.find((step) => step * 5 >= cap) ?? steps.at(-1)!;
+    return { interval, max: Math.max(interval, Math.ceil(cap / interval) * interval) };
+  }
+
   function option(sites: Engagement[], colours: Map<number, number>, token: Token) {
     const most = Math.max(1, ...sites.map((site) => site.visits));
+    const { interval, max } = scale(sites);
     return {
       grid: { left: 24, right: 12, top: 12, bottom: 28, containLabel: true },
       tooltip: tooltip(token, {
@@ -41,6 +53,8 @@
         nameLocation: 'middle',
         nameGap: 24,
         nameTextStyle: axisLabel(token),
+        max,
+        interval,
         axisLabel: { ...axisLabel(token), formatter: (value: number) => duration(value) },
         splitLine: splitLine(token)
       },
@@ -59,8 +73,9 @@
         {
           type: 'scatter',
           data: sites.map((site) => ({
-            value: [site.duration, site.bounceRate],
+            value: [Math.min(site.duration, max), site.bounceRate],
             site,
+            ...(site.duration > max && { symbol: 'triangle', symbolRotate: -90 }),
             symbolSize: 6 + Math.sqrt(site.visits / most) * 38,
             itemStyle: { color: token(colourVar(colours.get(site.site))), opacity: 0.85 }
           })),

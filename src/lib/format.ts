@@ -18,9 +18,10 @@ export const change = (ratio: number) => signedPercent.format(ratio);
 export const signed = (value: number) => (value > 0 ? '+' : '') + compact(value);
 
 export function duration(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.round(seconds % 60);
-  return minutes ? `${minutes}m ${rest}s` : `${rest}s`;
+  const total = Math.round(seconds);
+  const [minutes, rest] = [Math.floor(total / 60), total % 60];
+  if (!minutes) return `${rest}s`;
+  return rest ? `${minutes}m ${rest}s` : `${minutes}m`;
 }
 
 export const sourceName = (key: string) => key || 'Direct / None';
