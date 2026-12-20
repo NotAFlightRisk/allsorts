@@ -1,0 +1,12 @@
+node_modules
+build
+.svelte-kit
+.git
+.github
+.impeccable
+iains-notes
+tests
+PRODUCT.md
+DESIGN.md
+*.log
+.env
