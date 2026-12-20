@@ -1,0 +1,49 @@
+{
+  "name": "allsorts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Better Plausible UI - every site you track on one dashboard, straight from ClickHouse",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NotAFlightRisk/allsorts.git"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "HOST=${HOST:-127.0.0.1} node build",
+    "preview": "vite preview",
+    "prepare": "svelte-kit sync || echo ''",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@sentry/browser": "^11.28.0",
+    "@sentry/vite-plugin": "^11.28.0",
+    "@sveltejs/adapter-node": "^6.0.7",
+    "@sveltejs/kit": "^3.5.3",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "^26.6.12",
+    "@types/topojson-client": "^3.1.5",
+    "echarts": "^6.1.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.62.0",
+    "svelte-check": "^4.8.1",
+    "topojson-client": "^3.1.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "world-atlas": "^2.0.2"
+  }
+}
