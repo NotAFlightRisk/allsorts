@@ -30,6 +30,10 @@ describe('filters', () => {
     expect(filters.from).toBeNull();
   });
 
+  it("shrugs off a month that doesn't exist", () => {
+    expect(read('from=2026-13-01&to=2026-13-02').range).toBe('28d');
+  });
+
   it('refuses a custom range that ends before it starts', () => {
     expect(read('from=2026-03-02&to=2026-03-01').range).toBe('28d');
   });

@@ -26,7 +26,8 @@ export interface Filters {
 const isDate = (value: string | null): value is string =>
   !!value &&
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-  new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
+  !Number.isNaN(Date.parse(value)) &&
+  new Date(value).toISOString().startsWith(value);
 
 export function readFilters(params: URLSearchParams): Filters {
   const from = params.get('from');
