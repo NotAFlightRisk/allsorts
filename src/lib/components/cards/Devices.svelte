@@ -49,6 +49,11 @@
   }
 </script>
 
+{#snippet entry(label: string, share: number)}
+  <span class="name">{label}</span>
+  <span class="share">{percent(share)}</span>
+{/snippet}
+
 <Card title="Devices" {data}>
   {#snippet actions()}
     <Switch
@@ -77,8 +82,13 @@
         <ol>
           {#each items as item, i (item.label)}
             <li style:--swatch="var(--ramp-{'other' in item ? 6 : i + 1})">
-              <span class="name">{item.label}</span>
-              <span class="share">{percent(item.value / total)}</span>
+              {#if 'other' in item}
+                <span class="row">{@render entry(item.label, item.value / total)}</span>
+              {:else}
+                <button type="button" class="row" onclick={() => drill(filters, kind, item.key)}>
+                  {@render entry(item.label, item.value / total)}
+                </button>
+              {/if}
             </li>
           {/each}
         </ol>
@@ -99,17 +109,28 @@
 
   ol {
     display: grid;
-    gap: var(--space-1);
+    gap: 2px;
     margin: 0;
     padding: 0;
     list-style: none;
     font-size: var(--text-md);
   }
 
-  li {
+  .row {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    width: 100%;
+    padding: 2px var(--space-1);
+    border: 0;
+    border-radius: var(--radius-small);
+    background: none;
+    font-size: inherit;
+    text-align: left;
+
+    &:is(button):hover {
+      background: var(--surface-hover);
+    }
 
     &::before {
       content: '';
