@@ -135,9 +135,9 @@
     &::before {
       content: '';
       flex: none;
-      width: 0.625rem;
-      height: 0.625rem;
-      border-radius: 3px;
+      width: var(--mark);
+      height: var(--mark);
+      border-radius: var(--radius-mark);
       background: var(--swatch);
     }
   }

@@ -227,7 +227,7 @@
       align-items: center;
       gap: var(--space-2);
       width: 100%;
-      height: 1.75rem;
+      height: var(--row-small);
       padding: 0 var(--space-2);
       border: 0;
       border-radius: var(--radius-small);
@@ -251,9 +251,9 @@
 
     .swatch {
       flex: none;
-      width: 0.75rem;
-      height: 0.75rem;
-      border-radius: 3px;
+      width: var(--mark);
+      height: var(--mark);
+      border-radius: var(--radius-mark);
       background: var(--swatch);
     }
 

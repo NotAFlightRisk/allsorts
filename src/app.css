@@ -44,6 +44,10 @@
   --row: 1.875rem;
   --radius: 0.625rem;
   --radius-small: 0.375rem;
+  --radius-mark: 3px;
+  --radius-pill: 999px;
+  --row-small: 1.75rem;
+  --mark: 0.75rem;
   --chart: 15rem;
   --page-width: 90rem;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);

@@ -25,7 +25,7 @@
   button {
     padding: 2px var(--space-2);
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-mark);
     background: none;
     color: var(--text-muted);
     font-size: var(--text-sm);

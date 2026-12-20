@@ -269,7 +269,7 @@
 
   .count {
     padding: 0 var(--space-1);
-    border-radius: 4px;
+    border-radius: var(--radius-mark);
     background: var(--accent-soft);
     color: var(--accent-text);
     font-size: var(--text-sm);
@@ -299,11 +299,11 @@
       align-items: center;
       gap: var(--space-1);
       max-width: 100%;
-      height: 1.625rem;
+      height: var(--row-small);
       padding: 0 var(--space-1) 0 var(--space-2);
       background: var(--accent-wash);
       border: 1px solid var(--accent-soft);
-      border-radius: 999px;
+      border-radius: var(--radius-pill);
       font-size: var(--text-sm);
     }
 
@@ -321,8 +321,8 @@
     button {
       display: grid;
       place-items: center;
-      width: 1.25rem;
-      height: 1.25rem;
+      width: calc(var(--row-small) - var(--space-2));
+      height: calc(var(--row-small) - var(--space-2));
       padding: 0;
       border: 0;
       border-radius: 50%;

@@ -140,19 +140,19 @@
     &::after {
       top: 50%;
       width: var(--size);
-      height: 0.625rem;
+      height: var(--mark);
       translate: 0 -50%;
     }
 
     &.up::after {
       left: 50%;
-      border-radius: 0 3px 3px 0;
+      border-radius: 0 var(--radius-mark) var(--radius-mark) 0;
       background: var(--up);
     }
 
     &.down::after {
       right: 50%;
-      border-radius: 3px 0 0 3px;
+      border-radius: var(--radius-mark) 0 0 var(--radius-mark);
       background: var(--down);
     }
   }
