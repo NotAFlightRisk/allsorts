@@ -1,12 +1,9 @@
 <script lang="ts">
-  import { axisLabel, splitLine, tooltip } from '#lib/chart-style.js';
   import type { Filters } from '#lib/filters.js';
   import { compact, signed, sourceName } from '#lib/format.js';
   import { drill } from '#lib/navigate.js';
-  import type { Token } from '#lib/theme.svelte.js';
   import type { Change } from '#lib/types.js';
   import Card from '../Card.svelte';
-  import Chart from '../Chart.svelte';
   import Switch from '../Switch.svelte';
 
   let {
@@ -25,54 +22,9 @@
 
   let kind = $state<'pages' | 'sources'>('pages');
 
-  const label = (item: Change) =>
-    kind === 'sources'
-      ? sourceName(item.key)
-      : single
-        ? item.key
-        : `${domain(item.site!)}${item.key}`;
-
-  function option(items: Change[], token: Token) {
-    return {
-      grid: { left: 0, right: 8, top: 0, bottom: 0, containLabel: true },
-      tooltip: tooltip(token, {
-        trigger: 'item',
-        formatter: (item: { dataIndex: number }) => {
-          const change = items[item.dataIndex];
-          return `${label(change)}<br>${compact(change.before)} to ${compact(change.now)} visitors`;
-        }
-      }),
-      xAxis: {
-        type: 'value',
-        axisLabel: {
-          ...axisLabel(token),
-          hideOverlap: true,
-          formatter: (value: number) => signed(value)
-        },
-        splitLine: splitLine(token)
-      },
-      yAxis: {
-        type: 'category',
-        inverse: true,
-        data: items.map(label),
-        axisTick: { show: false },
-        axisLine: { lineStyle: { color: token('border-strong') } },
-        axisLabel: { ...axisLabel(token), color: token('text'), width: 150, overflow: 'truncate' }
-      },
-      series: [
-        {
-          type: 'bar',
-          barMaxWidth: 14,
-          data: items.map((item) => ({
-            value: item.now - item.before,
-            itemStyle: {
-              color: token(item.now > item.before ? 'up' : 'down'),
-              borderRadius: item.now > item.before ? [0, 3, 3, 0] : [3, 0, 0, 3]
-            }
-          }))
-        }
-      ]
-    };
+  function pick(item: Change) {
+    if (kind === 'sources') drill(filters, 'source', item.key);
+    else drill(filters, 'page', item.key, [item.site!]);
   }
 </script>
 
@@ -89,17 +41,34 @@
   {/snippet}
   {#snippet children(changes)}
     {const items = $derived(changes[kind])}
+    {const most = $derived(Math.max(1, ...items.map((item) => Math.abs(item.now - item.before))))}
     {#if items.length}
-      <Chart
-        tall
-        label="{kind === 'pages' ? 'Pages' : 'Sources'} that gained or lost the most visitors"
-        option={(token) => option(items, token)}
-        onpick={(item) => {
-          const change = items[item.dataIndex];
-          if (kind === 'sources') drill(filters, 'source', change.key);
-          else drill(filters, 'page', change.key, [change.site!]);
-        }}
-      />
+      <ol class="changes">
+        {#each items as item (`${item.site}|${item.key}`)}
+          {const diff = $derived(item.now - item.before)}
+          <li>
+            <button
+              type="button"
+              title="{compact(item.before)} to {compact(item.now)} visitors"
+              onclick={() => pick(item)}
+            >
+              <span class="label">
+                {#if kind === 'sources'}
+                  <span>{sourceName(item.key)}</span>
+                {:else}
+                  {#if !single}<span class="site">{domain(item.site!)}</span>{/if}
+                  <span>{item.key}</span>
+                {/if}
+              </span>
+              <span
+                class={['bar', diff > 0 ? 'up' : 'down']}
+                style:--size="{(Math.abs(diff) / most) * 50}%"
+              ></span>
+              <span class="value">{signed(diff)}</span>
+            </button>
+          </li>
+        {/each}
+      </ol>
     {:else}
       <p class="empty">No change from the period before</p>
     {/if}
@@ -107,6 +76,93 @@
 </Card>
 
 <style>
+  .changes {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-md);
+
+    button {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) 3.5rem;
+      align-items: center;
+      gap: var(--space-2);
+      width: 100%;
+      height: var(--row);
+      padding: 0 var(--space-2);
+      border: 0;
+      border-radius: var(--radius-small);
+      background: none;
+      text-align: left;
+
+      &:hover {
+        background: var(--surface-hover);
+      }
+    }
+  }
+
+  .label {
+    display: flex;
+    gap: var(--space-1);
+    min-width: 0;
+    white-space: nowrap;
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .site {
+      flex: none;
+      max-width: 45%;
+      color: var(--text-muted);
+    }
+  }
+
+  .bar {
+    position: relative;
+    align-self: stretch;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+    }
+
+    &::before {
+      inset: var(--space-1) auto var(--space-1) 50%;
+      width: 1px;
+      background: var(--border-strong);
+    }
+
+    &::after {
+      top: 50%;
+      width: var(--size);
+      height: 0.625rem;
+      translate: 0 -50%;
+    }
+
+    &.up::after {
+      left: 50%;
+      border-radius: 0 3px 3px 0;
+      background: var(--up);
+    }
+
+    &.down::after {
+      right: 50%;
+      border-radius: 3px 0 0 3px;
+      background: var(--down);
+    }
+  }
+
+  .value {
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
   .empty {
     color: var(--text-muted);
     font-size: var(--text-md);
