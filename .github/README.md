@@ -3,6 +3,13 @@
 <i>Better Plausible UI - every site you track, on one dashboard</i>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="screenshot-dark.png" />
+    <img src="screenshot-light.png" width="800" alt="The Allsorts dashboard with ten made-up sites: a stacked traffic chart, then sources, pages, countries, busy times, devices, engagement and the biggest changes" />
+  </picture>
+</p>
+
 <details>
   <summary>Contents</summary>
 
@@ -25,7 +32,7 @@ A few things you'll want to know:
 - It only ever reads. Queries go over ClickHouse's GET interface, which refuses writes, and you can give it a [read-only login](#a-read-only-login) on top
 - Bots are hidden by default. A visit that loaded one page and sent nothing else counts as a bot, and the toggle shows how many that hides
 - Pick a single site and you get its custom events, entry pages and a link to its own Plausible dashboard
-- Each card loads by itself, and anything before today is cached for the day, so it's only slow the first time
+- Each card loads by itself, and any range that's already over (last month, or the period you're comparing against) is cached for the day
 - It needs Plausible Community Edition 3.0 or newer. Plausible's tables aren't a public API, so CI runs against real Plausible containers, and Allsorts names any column it can't find
 
 It's not made by or affiliated with Plausible, it just sits on top of the excellent thing they built.
