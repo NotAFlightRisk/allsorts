@@ -43,6 +43,7 @@ There's a multi-arch image on DockerHub ([`notaflightrisk/allsorts`](https://hub
 ```shell
 docker run -d --name allsorts --network plausible-ce_default -p 127.0.0.1:3000:3000 \
   -e CLICKHOUSE_URL=http://plausible_events_db:8123/plausible_events_db \
+  -e TZ=Europe/London \
   notaflightrisk/allsorts
 ```
 
@@ -57,6 +58,7 @@ services:
       - 127.0.0.1:3000:3000
     environment:
       CLICKHOUSE_URL: http://plausible_events_db:8123/plausible_events_db
+      TZ: Europe/London
     networks: [plausible]
 
 networks:
